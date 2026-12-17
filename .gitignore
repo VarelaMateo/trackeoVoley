@@ -1,0 +1,31 @@
+# Entornos y caché de Python
+.venv*/
+venv/
+__pycache__/
+*.pyc
+
+# Videos (pesan mucho; cada uno usa los suyos)
+*.mp4
+*.MP4
+*.mov
+*.MOV
+*.avi
+*.mkv
+
+# Pesos de modelos (ultralytics los baja solo la primera vez)
+*.pt
+*.onnx
+
+# Archivos generados por el analizador
+*.det.json
+*.mov.json
+*.red.json
+*.resultado.json
+!ejemplos/*.resultado.json
+
+# Datos del servidor web
+servidor/tmp/
+servidor/datos/
+datos_mejora/
+
+.env
