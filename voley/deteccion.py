@@ -9,6 +9,19 @@ import numpy as np
 from .config import Config
 
 
+def ruta_cache(ruta, extension, cache=True):
+    """Dónde va la caché de un video, o None si no hay que usarla.
+
+    cache=True: junto al video; cache=False/None: ni se lee ni se escribe;
+    cache="carpeta": en esa carpeta, con el nombre del video.
+    """
+    if not cache:
+        return None
+    base = os.path.splitext(os.path.basename(ruta))[0]
+    carpeta = os.path.dirname(ruta) if cache is True else cache
+    return os.path.join(carpeta, base + extension)
+
+
 def info_video(ruta):
     cap = cv2.VideoCapture(ruta)
     if not cap.isOpened():
@@ -32,14 +45,14 @@ def _cajas_a_candidatos(res, dx=0.0, dy=0.0, escala=1.0):
     return cands
 
 
-def detectar_video(ruta, cfg: Config, progreso=None):
+def detectar_video(ruta, cfg: Config, progreso=None, cache=True):
     """Devuelve lista (por cuadro) de candidatos [x, y, radio, conf].
 
-    Se guarda en <video>.det.json para no recalcular.
+    Se guarda en <video>.det.json para no recalcular (ver `ruta_cache`).
     """
-    cache = os.path.splitext(ruta)[0] + ".det.json"
+    cache = ruta_cache(ruta, ".det.json", cache)
     clave = f"{cfg.modelo}|{cfg.imgsz}|{cfg.conf_min}"
-    if os.path.exists(cache):
+    if cache and os.path.exists(cache):
         with open(cache) as f:
             datos = json.load(f)
         if datos.get("clave") == clave:
@@ -72,8 +85,9 @@ def detectar_video(ruta, cfg: Config, progreso=None):
         procesar(lote)
     cap.release()
 
-    with open(cache, "w") as f:
-        json.dump({"clave": clave, "cuadros": cuadros}, f)
+    if cache:
+        with open(cache, "w") as f:
+            json.dump({"clave": clave, "cuadros": cuadros}, f)
     return cuadros
 
 
@@ -83,15 +97,15 @@ def radio_tipico(cuadros, ancho):
     return float(np.median(rs)) if len(rs) >= 5 else ancho / 160
 
 
-def detectar_movimiento(ruta, radio, cfg: Config, progreso=None):
+def detectar_movimiento(ruta, radio, cfg: Config, progreso=None, cache=True):
     """Candidatos por movimiento: diferencia de 3 cuadros + manchas redondas.
 
     Encuentra la pelota cuando YOLO no la ve (lejos, borrosa, sobre fondos raros).
     Devuelve lista por cuadro de [x, y, r, conf_baja]. Se cachea en <video>.mov.json.
     """
-    cache = os.path.splitext(ruta)[0] + ".mov.json"
+    cache = ruta_cache(ruta, ".mov.json", cache)
     clave = f"v3|{radio:.1f}|{cfg.mov_umbral}"
-    if os.path.exists(cache):
+    if cache and os.path.exists(cache):
         with open(cache) as f:
             datos = json.load(f)
         if datos.get("clave") == clave:
@@ -148,8 +162,9 @@ def detectar_movimiento(ruta, radio, cfg: Config, progreso=None):
     cap.release()
     salida.append([])  # el último no tiene siguiente
     salida = salida[:idx]
-    with open(cache, "w") as f:
-        json.dump({"clave": clave, "cuadros": salida}, f)
+    if cache:
+        with open(cache, "w") as f:
+            json.dump({"clave": clave, "cuadros": salida}, f)
     return salida
 
 
