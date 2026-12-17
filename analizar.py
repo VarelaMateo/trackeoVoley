@@ -17,14 +17,10 @@ import json
 import os
 import sys
 
-import numpy as np
-
 from voley import calibracion
-from voley.analisis import analizar, medir_vuelo
 from voley.config import Config
-from voley.deteccion import (DetectorRecorte, detectar_movimiento, detectar_video,
-                             info_video, radio_tipico)
-from voley.seguimiento import seguir_pelota
+from voley.deteccion import info_video
+from voley.pipeline import procesar, resultado
 from voley.visualizacion import Dibujante, NOMBRE_CLASE, exportar, reproducir
 
 
@@ -90,24 +86,10 @@ def main():
     print(f"Red: ({red.x1:.0f},{red.y1:.0f}) -> ({red.x2:.0f},{red.y2:.0f})"
           f"{'' if red.y_piso is None else f'  piso y={red.y_piso:.0f}'}")
 
-    # 2) Detección
-    print(f"Detectando pelota con {cfg.modelo} @ {cfg.imgsz}px (se guarda en caché)...")
-    cuadros = detectar_video(video, cfg, progreso=barra)
-    mov = None
-    if cfg.usar_movimiento and not args.sin_movimiento:
-        radio = radio_tipico(cuadros, info["w"])
-        print(f"Buscando candidatos por movimiento (radio pelota ~{radio:.0f}px)...")
-        mov = detectar_movimiento(video, radio, cfg, progreso=barra)
-
-    # 3) Seguimiento
-    print("Siguiendo la pelota...")
-    detector = None if args.sin_refino else DetectorRecorte(video, cfg)
-    pos, fuente = seguir_pelota(cuadros, cfg, fps, detector, mov)
-    if detector:
-        detector.cerrar()
-
-    # 4) Análisis
-    vuelos, armados = analizar(pos, fuente, red, fps, cfg)
+    # 2-4) Detección, movimiento, seguimiento y análisis
+    analisis = procesar(video, red, cfg, refinar=not args.sin_refino,
+                        movimiento=not args.sin_movimiento, cache=True, barra=barra, log=print)
+    vuelos, armados, pos, fuente = analisis.vuelos, analisis.armados, analisis.pos, analisis.fuente
     print(f"\nVuelos detectados: {len(vuelos)}   (-> = armado)")
     for k, v in enumerate(vuelos):
         print(resumen_vuelo(k, v, fps, "-> " if k in armados else "   "))
@@ -118,17 +100,8 @@ def main():
     base = os.path.splitext(video)[0]
 
     def guardar_json(ks):
-        datos = {
-            "video": video, "fps": fps, "red": red.__dict__, "armados": ks,
-            "vuelos": [{
-                "ini": v.ini, "fin": v.fin, "t_ini": v.ini / fps, "t_fin": v.fin / fps,
-                "toque": v.toque, "es_armado": k in ks,
-                **{c: (list(x) if isinstance(x, tuple) else x) for c, x in v.metricas.items()},
-            } for k, v in enumerate(vuelos)],
-            "trayectoria": [[None if np.isnan(p[0]) else round(float(p[0]), 1),
-                             None if np.isnan(p[1]) else round(float(p[1]), 1), int(s)]
-                            for p, s in zip(pos, fuente)],
-        }
+        datos = resultado(analisis, ks)
+        datos["video"] = video
         with open(base + ".resultado.json", "w") as f:
             json.dump(datos, f, indent=1)
 
