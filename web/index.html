@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Armados: análisis del segundo toque</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header class="barra">
+    <a class="marca" href="./" aria-label="Armados, volver al inicio">
+      <svg class="marca-red" viewBox="0 0 40 24" aria-hidden="true">
+        <rect x="1" y="3" width="38" height="4" rx="1"/>
+        <path d="M3 7v14M37 7v14M3 11h34M3 15h34M3 19h34M9 7v14M15 7v14M21 7v14M27 7v14M33 7v14"/>
+      </svg>
+      <span>Armados</span>
+    </a>
+    <ol class="pasos" aria-label="Pasos">
+      <li data-paso="elegir">Video</li>
+      <li data-paso="red">Red y opciones</li>
+      <li data-paso="progreso">Análisis</li>
+      <li data-paso="resultado">Resultado</li>
+    </ol>
+    <span class="etiqueta-demo" id="etiquetaDemo" hidden>Modo demo</span>
+  </header>
+
+  <main>
+    <!-- 1. Elegir el video -->
+    <section class="pantalla pantalla-elegir" data-pantalla="elegir">
+      <div class="elegir-texto">
+        <h1>¿Qué tan alto y qué tan rápido arma tu armador?</h1>
+        <p>Elegí un video de una jugada filmado desde el costado de la cancha. Seguimos la pelota,
+          encontramos el segundo toque y medimos su altura sobre la red y el tiempo de vuelo.</p>
+        <p class="nota">El video se reproduce desde tu compu. Al servidor solo lo mandamos para analizarlo y se
+          borra apenas termina.</p>
+      </div>
+      <label class="soltar" id="zonaSoltar">
+        <input type="file" id="entradaVideo" accept="video/*,.mov,.mp4,.m4v,.webm">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19"/><path d="M8 17c9 5 23 5 32 0M8 31c9-5 23-5 32 0M24 5c-6 9-6 29 0 38"/></svg>
+        <strong>Elegí un video</strong>
+        <span>o arrastralo hasta acá</span>
+        <span class="soltar-formatos">MP4, MOV o WebM, hasta 3 minutos</span>
+      </label>
+      <p class="error" id="errorElegir" role="alert" hidden></p>
+      <div class="demo-json" id="demoJson" hidden>
+        <p>No pude cargar <code>ejemplos/IMG2.resultado.json</code> automáticamente. Elegilo a mano:</p>
+        <input type="file" id="entradaJson" accept=".json,application/json">
+      </div>
+    </section>
+
+    <!-- 2. Marcar la red y opciones -->
+    <section class="pantalla pantalla-red" data-pantalla="red" hidden>
+      <div class="red-escena">
+        <div class="lienzo-red">
+          <canvas id="lienzoRed" aria-label="Cuadro del video para marcar la red"></canvas>
+        </div>
+        <div class="deslizador">
+          <label for="cuadroRed">Cuadro</label>
+          <input type="range" id="cuadroRed" min="0" max="0" step="1" value="0">
+          <output id="cuadroRedValor">0,00 s</output>
+        </div>
+      </div>
+
+      <aside class="red-panel">
+        <h2>Marcá la red</h2>
+        <p class="red-instruccion" id="instruccionRed">Hacé click en el extremo izquierdo de la faja blanca de arriba de la red.</p>
+        <ol class="red-puntos" id="listaPuntos">
+          <li data-i="0"><span class="punto-marca"></span>Extremo izquierdo de la faja</li>
+          <li data-i="1"><span class="punto-marca"></span>Extremo derecho de la faja</li>
+          <li data-i="2"><span class="punto-marca"></span>Piso debajo del primer punto <em>(opcional)</em></li>
+        </ol>
+        <p class="nota">Si un punto quedó mal, arrastralo. Usá el deslizador para buscar un cuadro donde la red se vea entera.</p>
+        <div class="fila-botones">
+          <button type="button" class="boton boton-sutil" id="deshacerPunto">Deshacer</button>
+          <button type="button" class="boton boton-sutil" id="borrarPuntos">Borrar todo</button>
+        </div>
+
+        <h2>Opciones</h2>
+        <fieldset class="opcion">
+          <legend>Altura de la red</legend>
+          <label><input type="radio" name="genero" value="masculina" checked> Masculina (2,43 m)</label>
+          <label><input type="radio" name="genero" value="femenina"> Femenina (2,24 m)</label>
+        </fieldset>
+        <fieldset class="opcion">
+          <legend>Análisis</legend>
+          <label><input type="radio" name="modo" value="rapido" checked> Rápido</label>
+          <label><input type="radio" name="modo" value="preciso"> Preciso <small>(tarda más, sigue mejor la pelota)</small></label>
+        </fieldset>
+        <label class="opcion-casilla">
+          <input type="checkbox" id="guardarVideo">
+          <span>Permito guardar mi video para mejorar la app</span>
+        </label>
+
+        <button type="button" class="boton boton-principal" id="botonAnalizar" disabled>Analizar el video</button>
+        <button type="button" class="boton boton-sutil" id="otroVideo1">Elegir otro video</button>
+      </aside>
+    </section>
+
+    <!-- 3. Progreso -->
+    <section class="pantalla pantalla-progreso" data-pantalla="progreso" hidden>
+      <h1 id="tituloProgreso">Analizando el video</h1>
+      <p class="progreso-cola" id="textoCola" hidden></p>
+      <div class="progreso-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="barraProgreso">
+        <div class="progreso-relleno" id="rellenoProgreso"></div>
+      </div>
+      <ol class="etapas" id="listaEtapas">
+        <li data-etapa="deteccion">Buscando la pelota en cada cuadro</li>
+        <li data-etapa="movimiento">Separando lo que se mueve</li>
+        <li data-etapa="seguimiento">Siguiendo la pelota</li>
+        <li data-etapa="analisis">Midiendo cada vuelo</li>
+      </ol>
+      <div class="error-caja" id="errorProgreso" hidden>
+        <p id="errorProgresoTexto" role="alert"></p>
+        <button type="button" class="boton boton-principal" id="reintentar">Volver a marcar la red</button>
+      </div>
+    </section>
+
+    <!-- 4. Resultado -->
+    <section class="pantalla pantalla-resultado" data-pantalla="resultado" hidden>
+      <div class="escena">
+        <div class="reproductor" id="reproductor">
+          <video id="video" playsinline controls preload="auto"></video>
+          <canvas id="lienzo" aria-hidden="true"></canvas>
+          <div class="panel-activo" id="panelActivo" hidden></div>
+        </div>
+        <div class="controles">
+          <button type="button" class="boton boton-sutil" id="cuadroAnterior" title="Cuadro anterior (tecla coma)">◀ Cuadro</button>
+          <button type="button" class="boton boton-sutil" id="cuadroSiguiente" title="Cuadro siguiente (tecla punto)">Cuadro ▶</button>
+          <label class="velocidad">Velocidad
+            <select id="velocidad">
+              <option value="0.25">0,25×</option>
+              <option value="0.5">0,5×</option>
+              <option value="1" selected>1×</option>
+            </select>
+          </label>
+          <span class="lectura" id="lectura">Cuadro 0 de 0</span>
+        </div>
+
+        <div class="voto" id="voto">
+          <h2>¿El análisis quedó bien?</h2>
+          <div class="voto-botones" role="group" aria-label="Tu voto">
+            <button type="button" class="boton voto-boton" data-bien="true" aria-pressed="false">👍 Quedó bien</button>
+            <button type="button" class="boton voto-boton" data-bien="false" aria-pressed="false">👎 Quedó mal</button>
+          </div>
+          <label class="voto-comentario">
+            <span>Contanos qué viste <small>(opcional)</small></span>
+            <textarea id="comentario" rows="2" maxlength="1000" placeholder="Por ejemplo: el armado era el vuelo 7"></textarea>
+          </label>
+          <button type="button" class="boton boton-principal" id="enviarVoto" disabled>Enviar voto</button>
+          <p class="voto-estado" id="estadoVoto" role="status"></p>
+        </div>
+      </div>
+
+      <aside class="costado">
+        <section class="filtros" aria-labelledby="tituloFiltros">
+          <h2 id="tituloFiltros">Qué se ve</h2>
+          <label class="interruptor"><input type="checkbox" data-filtro="red"><span>La línea de la red</span></label>
+          <label class="interruptor"><input type="checkbox" data-filtro="todosVuelos"><span>Todos los vuelos <small>(si no, solo los armados)</small></span></label>
+          <label class="interruptor"><input type="checkbox" data-filtro="todasLineas"><span>Dejar las líneas de todos los armados</span></label>
+          <label class="interruptor"><input type="checkbox" data-filtro="altura"><span>Altura del armado sobre la red</span></label>
+          <label class="interruptor"><input type="checkbox" data-filtro="tiempo"><span>Tiempo del armado</span></label>
+          <label class="interruptor"><input type="checkbox" data-filtro="tercerToque"><span>Altura del 3er toque <small id="notaTercer"></small></span></label>
+          <ul class="leyenda" aria-label="Colores de los armados">
+            <li class="c-rapido">Rápido</li>
+            <li class="c-medio">Medio</li>
+            <li class="c-alto">Alto</li>
+          </ul>
+        </section>
+
+        <section class="vuelos" aria-labelledby="tituloVuelos">
+          <h2 id="tituloVuelos">Vuelos <span id="cuentaVuelos"></span></h2>
+          <p class="nota">Tocá un vuelo para ir a ese momento.</p>
+          <ul class="lista-vuelos" id="listaVuelos"></ul>
+        </section>
+
+        <button type="button" class="boton boton-sutil" id="otroVideo2">Analizar otro video</button>
+      </aside>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
