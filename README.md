@@ -9,7 +9,22 @@ Subís un video, el programa sigue la pelota, detecta los toques y mide el **arm
 
 (los umbrales se cambian en `voley/config.py`).
 
-## Uso
+## Versión web
+
+```powershell
+.venv-1\Scripts\python.exe -m pip install -r requirements.txt
+.venv-1\Scripts\python.exe -m uvicorn servidor.app:app --port 8000
+```
+
+Abrí `http://localhost:8000`: elegís el video, marcás la red sobre un cuadro, elegís las
+opciones y esperás el análisis. El video se reproduce desde tu compu; el servidor lo borra
+apenas termina de analizarlo (y borra cualquier cosa que tenga más de 30 min). Los votos
+quedan en `servidor/datos/votos.jsonl`. Para probar la página sin servidor:
+`http://localhost:8000/?demo` (usa `ejemplos/IMG2.resultado.json` con `IMG2.mov`).
+
+El plan y el contrato de la API están en `PLAN.md`.
+
+## Uso en la compu (escritorio)
 
 ```powershell
 .venv-1\Scripts\python.exe analizar.py IMG2.mov --femenino
